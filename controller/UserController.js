@@ -3,10 +3,10 @@ const bcrypt=require("bcryptjs")
 const jwt=require('jsonwebtoken')
 
 exports.register=async(req,res)=>{
-    const {name,email,password}=req.body
+    const {name,email,password,role}=req.body
     const hashPassword =await bcrypt.hash(password,10)
     try{
-        const user=await User.create({name,email,password:hashPassword})
+        const user=await User.create({name,email,password:hashPassword,role})
         
         res.status(200).json({message:"Register successfully",data:user})
     }
@@ -15,21 +15,33 @@ exports.register=async(req,res)=>{
     }
 }
 // login
-exports.login=async(req,res)=>{
-    const {email,password}=req.body
+exports.login = async (req, res) => {
+    try {
+        const { email, password } = req.body;
 
-    try{
-        const user=await User.findOne({email})
-        if(!user){
-            res.status(404).json({message:"Invalid creditial"})
+        const user = await User.findOne({ email });
+
+        if (!user) {
+            return res.status(400).json({ message: "User not found" });
         }
-         const isMatch= await bcrypt.compare(password,user.password)
-        if(!isMatch) return res.status(202).json({message:"worng password"})
 
-        const token = jwt.sign( { id: user._id }, process.env.JWT_SECRET, { expiresIn: '1d' } )
-        res.status(200).json({message: "login successful", token})
+        const isMatch = await bcrypt.compare(password, user.password);
+
+        if (!isMatch) {
+            return res.status(400).json({ message: "Invalid password" });
+        }
+
+        const token = jwt.sign(
+            { id: user._id, role: user.role },
+           process.env.JWT_SECRET
+        );
+
+        return res.status(200).json({
+            message: "Login successful",
+            token
+        });
+
+    } catch (err) {
+        return res.status(500).json({ message: "Server error" });
     }
-    catch(err){
-        res.status(404).json({error:err.message})
-    }
-}
+};
